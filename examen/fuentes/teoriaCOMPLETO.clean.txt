@@ -1,0 +1,410 @@
+ INTRODUCCIÓN
+APRENDIZAJE NO
+ SUPERVISADO
+ INTRODUCCIÓN 2
+• El Aprendizaje Automático (Machine Learning, ML) se enfoca en dotar a las máquinas
+ de la capacidad de aprender de forma autónoma a partir de conjuntos de datos. Su
+ objetivo principal es permitir que los sistemas desarrollen habilidades para resolver
+ problemas sin necesidad de programación explícita para cada caso.
+• Principales características:
+ • Capacidad de aprendizaje: Las máquinas procesan grandes cantidades de datos y
+ extraen información útil para comprender patrones y tendencias.
+ • Toma de decisiones: Con base en los patrones identificados, las máquinas son
+ capaces de realizar predicciones o tomar decisiones en contextos similares al de su
+ entrenamiento.
+ • Interacción autónoma: Los modelos de ML pueden responder y adaptarse a su
+ entorno, lo que los hace especialmente útiles para tareas complejas o dinámicas.
+• Factores clave de su desarrollo:
+ • Incremento en la capacidad computacional: El progreso tecnológico ha
+ permitido el manejo eficiente de grandes volúmenes de datos y la implementación
+ de algoritmos avanzados.
+ • Acceso a grandes conjuntos de datos: La disponibilidad de datos masivos ha sido
+ esencial para entrenar modelos de aprendizaje automático cada vez más precisos.
+ • Avances en algoritmos: Nuevas técnicas, como redes neuronales profundas, han
+ ampliado significativamente las posibilidades del ML.
+ DISCIPLINAS FUNDAMENTALES 3
+ Aprendizaje No Supervisado
+ El modelo trabaja con datos sin etiquetas, es
+Aprendizaje Supervisado decir, no hay información previa sobre las
+El aprendizaje supervisado consiste en entrenar respuestas correctas. El objetivo principal es
+un modelo utilizando un conjunto de datos en descubrir patrones, estructuras o relaciones
+el que las entradas (inputs) están asociadas a ocultas en los datos y tratar de agruparlos de
+salidas etiquetadas (outputs). Es como enseñar forma inteligente.
+a una máquina con ejemplos claros para que
+pueda predecir resultados futuros. Aprendizaje por Refuerzo
+El objetivo es evaluar qué tan lejos están las Esta basado en la interacción de un agente con
+predicciones del modelo respecto a los valores su entorno. El agente toma decisiones y recibe
+reales, y se optimiza para mejorar el recompensas o castigos en función de las
+rendimiento. consecuencias de sus acciones, lo que le
+ permite aprender a optimizar sus decisiones a
+ lo largo del tiempo.
+APRENDIZAJE NO 4
+SUPERVISADO
+Tres disciplinas:
+ El agrupamiento consiste en
+ identificar y definir grupos o
+ conglomerados de datos, conocidos
+ como clusters, que presentan una alta
+ similitud interna, es decir, los
+ elementos dentro de cada grupo
+ comparten características comunes y
+ homogéneas. Al mismo tiempo,
+ estos clusters se diferencian de
+ manera significativa entre sí,
+ mostrando una disimilitud clara con
+ los datos que pertenecen a otros
+ grupos.
+APRENDIZAJE NO 5
+SUPERVISADO
+Tres disciplinas:
+ La reducción de la dimensionalidad se enfoca en identificar y
+ seleccionar el conjunto de atributos o características más relevantes de
+ un conjunto de datos. El objetivo principal es optimizar la
+ representación de la información contenida en estos datos, eliminando
+ características redundantes, irrelevantes o altamente correlacionadas que
+ puedan dificultar la interpretación o análisis.
+APRENDIZAJE NO 6
+SUPERVISADO
+Tres disciplinas:
+ Los sistemas de recomendación son herramientas de análisis y
+ predicción que tienen como objetivo principal identificar similitudes
+ entre elementos o usuarios para generar asociaciones relevantes y
+ personalizadas. Estos sistemas funcionan determinando la probabilidad
+ más alta de que un elemento de un conjunto de datos esté relacionado
+ con otro elemento dentro del conjunto de estudio, basado en patrones de
+ comportamiento, preferencias o atributos compartidos.
+AGRUPAMIENTO
+ 7
+Este proceso también se enfoca en garantizar que los grupos
+definidos se diferencien significativamente entre sí,
+maximizando la disimilitud entre los clusters. Este contraste entre
+similitudes internas y diferencias externas es fundamental para
+interpretar los datos de manera efectiva.
+Una de las ventajas del agrupamiento es que permite un análisis
+posterior en el que se pueden explorar las causas subyacentes
+que llevaron a la formación de los grupos. Esto facilita una
+comprensión más profunda de la estructura y las características
+del conjunto de datos.
+A diferencia de la clasificación, en el agrupamiento no se
+dispone de etiquetas previamente definidas para los datos, ni
+se conoce de antemano el número de grupos existentes. Por
+esta razón, el agrupamiento se considera una técnica de
+aprendizaje no supervisado. A lo largo del proceso, se generan
+etiquetas artificiales asignando las instancias a grupos
+homogéneos que luego pueden analizarse para descubrir patrones
+o tendencias.
+ 8
+AGRUPAMIENTO
+ Hay que contestar a la pregunta.
+ ¿Cuántos agrupamientos tiene los siguientes conjuntos de datos?
+ AGRUPAMIENTO
+El agrupamiento que maximiza la dispersión interclúster y minimiza la dispersión intraclúster se define como:
+ La dispersión intraclúster I(C) es una métrica que mide el nivel de cohesión dentro de un clúster
+ específico. Es decir, evalúa qué tan similares o cercanos están los puntos de datos dentro de un mismo
+ clúster C. En términos prácticos, mientras más baja sea la dispersión intraclúster, mayor será la similitud
+ entre los puntos dentro de ese clúster.
+ - Cohesión Interna: Un valor bajo de I(C) indica una mayor cohesión, es decir, los puntos están muy
+ próximos entre sí.
+ - Influencia del Centroide: La elección del punto de referencia (centroide) afecta directamente el
+ cálculo.
+ La dispersión interclúster O(C) mide la separación o diferencia entre los distintos clústeres en un
+ conjunto de datos. Es una métrica utilizada para evaluar qué tan alejados están los centros (o centroides)
+ de los clústeres unos de otros, lo que indica la calidad de la separación entre grupos. Un buen modelo
+ debería maximizar la dispersión interclúster.
+ NOTA: ¡¡¡Ambos objetivos son equivalentes!!!
+AGRUPAMIENTO BASADO EN 10
+PARTICIONES (K-MEANS)
+Es una técnica utilizada para dividir un conjunto de datos en k clústeres
+homogéneos basados en la similitud de las características de los elementos.
+Este algoritmo asigna cada elemento del conjunto de datos a un clúster, cuya
+representatividad está definida por un centroide, que actúa como el promedio
+de las características de los elementos del grupo.
+Por tanto:
+ - Los clústeres homogéneos se agrupan alrededor de un centro.
+ - El centro de un clúster es la media de los elementos que pertenecen a él.
+ - Un ejemplo pertenece al clúster cuyo centro le es más cercano.
+AGRUPAMIENTO BASADO EN 11
+PARTICIONES (K-MEANS)
+Funcionamiento:
+ 1. Inicialización: Se seleccionan k centros iniciales de manera aleatoria o
+ mediante un método definido.
+ 2. Asignación de Clústeres: Cada elemento del conjunto de datos se asigna
+ al clúster cuyo centro está más cercano, basado en una métrica de distancia
+ (normalmente, la distancia euclidiana).
+ 3. Actualización de los Centros: Para cada clúster, se calcula un nuevo
+ centro como la media de las características de los elementos asignados al
+ clúster.(1-Sumar las coordenadas por dimensión, 2-Dividir entre el
+ número de puntos)
+ 4. Iteración: Se repiten los pasos 2 y 3 hasta que los centros no cambien
+ significativamente o se alcance un número máximo de iteraciones.
+Tiene una gran sensibilidad a la selección inicial de centros, lo que puede
+llevar a soluciones subóptimas.
+No garantiza encontrar el óptimo global, ya que puede converger a un
+mínimo local.
+AGRUPAMIENTO BASADO EN 12
+PARTICIONES (K-MEANS)
+Funcionamiento:
+ 1. Inicialización: Se seleccionan k centros iniciales (centroides) de manera
+ aleatoria o mediante un método definido.
+ 2. Asignación de Clústeres: Cada elemento del conjunto de datos se
+ asigna al clúster cuyo centro está más cercano, basado en una métrica de
+ distancia (normalmente, la distancia euclidiana).
+ 3. Actualización de los Centros: Para cada clúster, se calcula un nuevo
+ centroide como la media de las características de los elementos asignados
+ al clúster.
+ 4. Iteración: Se repiten los pasos 2 y 3 hasta que los centros no cambien
+ significativamente o se alcance un número máximo de iteraciones.
+Tiene una gran sensibilidad a la selección inicial de centros, lo que puede
+llevar a soluciones subóptimas.
+No garantiza encontrar el óptimo global, ya que puede converger a un
+mínimo local.
+Hay que definir el número de clústers inicialmente.
+ Ejemplo
+SELECCIÓN DEL NÚMERO DE
+AGRUPACIONES
+ 1. Métodos basados en inercia (SSE): Elbow Method (Método del Codo)
+ Descripción: Consiste en graficar la suma de los errores cuadráticos (SSE, por sus siglas en inglés)
+ frente al número de clústeres.
+ Procedimiento: Ejecutar el algoritmo de clustering (e.g., K-means) para diferentes valores de k (número
+ de clústeres).
+ Calcular el SSE para cada valor de k.
+ Graficar k en el eje X y el SSE en el eje Y.
+ Seleccionar el punto donde se observa un cambio significativo en la pendiente (el "codo").
+ 2. Índices de validación interna: Silhouette Score (Índice de Silueta)
+ Descripción: Mide la compacidad y la separación de los clústeres.
+ Procedimiento: Para cada punto, se calcula el coeficiente de silueta: 𝑠=𝑏−𝑎max(𝑎,𝑏) donde 𝑎 es la
+ distancia media a los puntos del mismo clúster y b es la distancia media al clúster más cercano. El
+ valor promedio de s indica la calidad del clustering. Un valor cercano a 1 sugiere buenos clústeres.
+ Seleccionar el k que maximiza el coeficiente de silueta.
+MÉTODO DEL CODO
+La intención es representar la evolución de la dispersión intracluster para cada uno de los
+agrupamientos, (es decir, distintos valores de clústers).
+A medida que crece el número de clusters la dispersión intracluster disminuye(cada cluster tiene menos
+puntos).
+DBSCAN 16
+El algoritmo Density-Based Spatial Clustering of Applications with Noise
+es un algoritmo de agrupamiento que utiliza la densidad de puntos en un
+espacio para identificar grupos (clusters) y distinguirlos del ruido.
+La densidad se define mediante dos parámetros fundamentales: Épsilon
+(𝜖) y Mínimo de Muestras (M). Estos parámetros determinan cómo se
+identifican los puntos dentro de un cluster y cómo se evalúa si un punto
+es central/nuclear o no. NO SE ESTABLECE UN NÚMERO DE
+CLÚSTERS.
+• Épsilon (𝜖): Este parámetro establece el radio de una vecindad
+ alrededor de un punto. Es decir, delimita el área dentro de la cual se
+ considerarán otros puntos para evaluar la densidad en torno al punto
+ en cuestión. HAY QUE ESCOGERLO.
+• Mínimo de Muestras (M): Define el umbral mínimo de puntos que
+ deben estar presentes dentro de la vecindad (𝜖) para que el punto sea
+ clasificado como nuclear. HAY QUE ESCOGERLO y determinar si el
+ punto de análisis cuenta o no.
+ • Cuando el numero de muestras es mayor o igual a M entonces
+ nuclear.
+ • Cuando el numero de muestras es menor que M: entonces no es
+ nuclear.
+DBSCAN Clasificación de Puntos:
+ • Punto Nuclear: Si el número de puntos en la 𝜖-vecindad
+ (incluido el punto de análisis si se decide contarlo) es mayor o
+ igual a 𝑀, entonces el punto es clasificado como nuclear. Los
+ puntos nucleares son esenciales para formar el núcleo de los
+ M
+ clusters.
+ • No Nuclear: Si el número de puntos en la 𝜖-vecindad es menor
+ que 𝑀, el punto no es nuclear. Estos puntos pueden ser:
+ 𝜖 • Puntos de Borde: Si están conectados a un núcleo pero no
+ x cumplen el umbral para ser nucleares.
+ • Ruido: Si no están conectados a ningún núcleo.
+ Importancia de la Elección de 𝑀:La elección de 𝑀 afecta
+ directamente los resultados del agrupamiento:
+ • Valores bajos de 𝑀 pueden hacer que puntos aislados sean
+ clasificados como nucleares, aumentando la sensibilidad al
+ ruido.
+ • Valores altos de 𝑀 exigen mayor densidad, lo que podría llevar
+ a la exclusión de puntos legítimos dentro de clusters más
+ dispersos.
+ Es crucial ajustar 𝑀 y 𝜖 en conjunto para obtener resultados
+ óptimos basados en las características del conjunto de datos.
+DBSCAN ¿Los puntos morado y verde son nucleares
+ para M = 3?
+DBSCAN ¿Los puntos morado y verde son nucleares
+ para M = 3?
+ - Ambos son nucleares si el propio punto
+ cuenta.
+ - El verde no es nuclear si el punto no
+ cuenta.
+DBSCAN Un punto 𝑝 es directamente denso-
+ alcanzable desde otro punto 𝑞 si:
+ • 𝑝 está dentro del radio 𝜖 de 𝑞.
+ • 𝑞 es un punto núcleo (tiene suficientes
+ puntos vecinos, al menos M).
+ Un punto 𝑝 es denso-alcanzable desde
+ otro punto 𝑞
+ • si hay un camino de puntos núcleo
+ conectando a 𝑞 con 𝑝.
+ • Los puntos del camino deben estar
+ conectados directamente, uno tras otro.
+ Dos puntos p y q son denso-conectados si:
+ • Existe un tercer punto que es un punto
+ núcleo.
+ • p y q son denso-alcanzables desde o.
+DBSCAN ¿Qué puntos son directamente denso-
+ alcanzables para el puntos morado?¿y
+ verde? M=3
+DBSCAN ¿Qué puntos son directamente denso-
+ alcanzables para el punto morado? ¿y
+ verde? M = 3
+ - Para el morado, todos los que están en
+ el círculo.
+DBSCAN ¿El punto morado es denso alcanzable
+ desde el verde? M=3
+DBSCAN ¿El punto morado es denso alcanzable
+ desde el verde? M = 3
+ - Suponiendo el punto verde nuclear, si.
+ ¿ Y al revés?
+DBSCAN ¿Cuáles son puntos bordes?
+DBSCAN ¿Cuáles son puntos bordes? ¿El verde es
+ punto borde?
+DBSCAN
+Funcionamiento: El proceso comienza seleccionando un punto del dataset, al que se llamará "y".
+ 27
+ 1. Si este punto no pertenece a ningún clúster, se calcula su vecindario utilizando un radio de
+ distancia llamado 𝜖. Este vecindario incluye todos los puntos que están a una distancia
+ menor o igual a 𝜖 de "y".
+ 1. Si el punto "y" tiene suficientes vecinos, según M, se clasifica como un punto
+ nuclear. En este caso, se crea un nuevo clúster y se asigna "y" a este grupo. A
+ continuación, se revisan los puntos vecinos de "y".
+ 1. Si alguno de estos vecinos estaba marcado como ruido, se reasigna al nuevo
+ clúster.
+ 2. Si un vecino ya pertenece a otro clúster, no se modifica su asignación.
+ 3. Si un vecino no tiene asignación previa, se le añade al nuevo clúster y se
+ verifica si también es un punto nuclear.
+ 1. Si el vecino resulta ser un punto nuclear, se amplía el vecindario
+ combinando los vecinos de este punto con los vecinos originales de
+ "y".
+ 2. En el caso de que "y" no tenga suficientes vecinos, no puede formar un clúster por sí
+ mismo y se clasifica como ruido.
+ 2. Si "y" ya estaba previamente asignado a un clúster, simplemente se pasa al siguiente punto y
+ no se realiza ninguna operación adicional.
+CARACTERÍSTICAS
+CARACTERÍSTICAS
+ - Para seleccionar el valor de M:
+ - Un valor mínimo es el número de características + 1
+ - Un valor común suele ser el número de características * 2
+ - Para seleccionar el valor de épsilon: La elección de eps debe basarse en un equilibrio
+ entre capturar la densidad adecuada de los clústeres y minimizar el ruido.
+ - Un método sería usar el algoritmo NearestNeighbors(n_neighbors=M)
+ - Una vez entrenado, se obtienen las distancias y los índices
+ - Con las distancias ordenadas de menos a mas, se escoge el valor de eps que
+ muestre un cambio más abrupto en el gráfico.
+CARACTERÍSTICAS
+ - Puede distinguir entre clusters densos y ruido sin necesidad de predefinir un número
+ específico de clusters.
+ - Puede encontrar clusters de formas arbitrarias, lo que lo hace ideal para datos
+ complejos.
+ - No requiere especificar el número de clusters
+ - Dependende de los parámetros (𝜖 y 𝑀):Elegirlos mal puede dar lugar a resultados
+ poco satisfactorios.Dificultad con densidades variables:
+ - No maneja bien conjuntos de datos con clusters de densidades muy diferentes, ya que
+ los mismos parámetros pueden no ser adecuados para todas las regiones.
+ - Es ideal para datos donde los clusters no son necesariamente esféricos o donde las
+ técnicas basadas en centroides (como K-Means) no funcionan bien.
+ - Cuando los datos contengan ruido (puntos atípicos o dispersos), DBSCAN puede
+ ayudar a descartarlos automáticamente.
+KMEANS VS DBSCAN
+GAUSSIAN MIXTURE
+MODEL (GMM) 32
+Los algoritmos basados en mezclas gaussianas tienen como objetivo modelar las
+distribuciones de probabilidad subyacentes que generan los datos de un
+conjunto de datos determinado. Por tanto, en vez de tratar los datos como
+hasta ahora, la idea es encontrar el modelo que generó esos datos.
+Estos algoritmos suponen que los datos observados provienen de una
+combinación de varias distribuciones gaussianas (o normales) con diferentes
+parámetros, tales como la media y la varianza, y cada una de estas distribuciones
+representa una "componente" dentro de un modelo global. En este contexto, el
+conjunto de datos se descompone en varias subpoblaciones, donde cada
+subpoblación sigue una distribución de probabilidad gaussiana específica.
+Así, cada componente de la mezcla tiene una distribución de probabilidad
+asociada, y los datos observados son modelados como una combinación
+ponderada de estas distribuciones gaussianas.
+El objetivo del algoritmo es identificar tanto los parámetros de estas
+distribuciones (media, varianza y ponderación) como la asignación de cada dato
+a las componentes correspondientes.
+GAUSSIAN MIXTURE MODEL
+ 33
+(GMM)
+ LEY DE LOS GRANDES NÚMEROS
+Es un teorema estadístico que afirma que, al repetir un experimento
+aleatorio un número suficientemente grande de veces, el promedio de los
+resultados se aproxima al valor esperado (o media teórica).
+Esto significa que cuanto mayor sea el número de observaciones, más precisa
+será la media muestral y más estable y predecible será el resultado a largo
+plazo. Un ejemplo clásico es el lanzamiento de una moneda justa: aunque al
+principio el porcentaje de caras o cruces puede variar, con muchos
+lanzamientos, la proporción de caras se acercará al 50%.
+GAUSSIAN MIXTURE MODEL
+ 34
+(GMM)
+ TEOREMA DEL LÍMITE CENTRAL
+Si se toman suficientes muestras de una población, la distribución de las
+medias de esas muestras se aproximará a una distribución normal.
+• Muestras independientes y de igual distribución: El teorema se aplica a la
+ suma o a la media de variables aleatorias que son independientes entre sí
+ y provienen de la misma distribución.
+• Distribución normal de las medias: La distribución de las medias
+ muestrales se aproxima a una curva en forma de campana (distribución
+ normal).
+• Convergencia: A medida que el tamaño de la muestra (n) aumenta, la
+ distribución de las medias muestrales converge a una distribución normal
+ estándar.
+GAUSSIAN MIXTURE MODEL 35
+(GMM)
+Determinar a qué clúster pertenece un
+dato puede ser complicado cuando los
+clústeres no están claramente separados.
+En muchos casos, los clústeres pueden
+solaparse parcialmente, lo que dificulta la
+asignación de cada dato a un único grupo
+de manera determinista.
+En estos escenarios, el modelo en lugar de
+asignar un único clúster a cada punto de
+datos, permite calcular probabilidades de
+pertenencia a cada clúster., es decir, asigna
+a cada dato una probabilidad de
+pertenencia a cada uno de los clústeres
+posibles.
+Este enfoque probabilístico es útil cuando
+los datos están distribuidos de manera que
+no pueden ser claramente divididos en
+grupos disjuntos, y permite una
+representación más flexible y realista de la
+estructura de los datos. ç
+GAUSSIAN MIXTURE MODEL
+(GMM)
+Un componente es una distribución gaussiana (o normal) que representa un grupo o clúster dentro
+de los datos. Cada componente tiene tres propiedades principales:
+ - Media: el centro del clúster.
+ - Varianza: forma y el tamaño del clúster.
+ - Peso: la proporción de datos que se espera que pertenezcan a ese clúster. Un peso de 0.1 indica que
+el 10% del total de los datos probablemente se agrupan en ese componente.
+Una mixtura gaussiana es un modelo probabilístico que representa una colección de datos como
+una combinación de varias distribuciones gaussianas (o normales).
+ - Numero de Componentes que conforman la mixtura.
+GAUSSIAN MIXTURE MODEL
+(GMM)
+Al comenzar el algoritmo, los pesos se asignan a los componentes de manera uniforme (todos los
+componentes tienen el mismo peso) o con algún método heurístico.
+Además, se escogen el número de componentes (K) y se asignan valores aleatorios para cada uno de
+ellos en referencia a la media y la varianza. A continuación:
+ - Expectaction:
+ - El algoritmo calcula la probabilidad de que cada dato pertenezca a cada componente.
+ Cuanto más cerca esté del centro de uno de los componentes (de una campana) más
+ “responsabilidad” o probabilidad tiene ese dato de pertenecer a ese componente.
+ - Maximization:
+ - Se recalcula la media, varianza y el peso de cada uno de los componentes.
+Se repite los pasos anteriores hasta que converge o hasta que se alcanza un número máximo de
+iteraciones.
+Cuando finaliza el algoritmo, se tiene obtiene un porcentaje PARA CADA DATO de pertenencia a cada
+componente. La suma ha de ser 1.
+CARACTERÍSTICAS
+ - Para seleccionar el número de clústers se emplea el criterio de información de Akaike
+ (AIC):

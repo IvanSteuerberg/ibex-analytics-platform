@@ -1,0 +1,58 @@
+[
+  {
+    "codigo_ccaa": "ES-AN",
+    "nombre_ccaa": "  ANDALUCÍA ",
+    "zona": "Sur",
+    "poblacion_miles": 8584.0,
+    "capacidad_renovable_mw": 11200.0
+  },
+  {
+    "codigo_ccaa": "ES-CT",
+    "nombre_ccaa": "cataluña",
+    "zona": "Este",
+    "poblacion_miles": 7901.0,
+    "capacidad_renovable_mw": 6200.0
+  },
+  {
+    "codigo_ccaa": "ES-MD",
+    "nombre_ccaa": "  Madrid",
+    "zona": "Centro",
+    "poblacion_miles": 6859.0,
+    "capacidad_renovable_mw": 1400.0
+  },
+  {
+    "codigo_ccaa": "ES-VC",
+    "nombre_ccaa": "C. Valenciana",
+    "zona": "Este",
+    "poblacion_miles": 5216.0,
+    "capacidad_renovable_mw": 4800.0
+  },
+  {
+    "codigo_ccaa": "ES-GA",
+    "nombre_ccaa": "GALICIA ",
+    "zona": "Norte",
+    "poblacion_miles": 2699.0,
+    "capacidad_renovable_mw": 7900.0
+  },
+  {
+    "codigo_ccaa": "ES-CL",
+    "nombre_ccaa": "Castilla y León",
+    "zona": "Centro",
+    "poblacion_miles": 2383.0,
+    "capacidad_renovable_mw": 13400.0
+  },
+  {
+    "codigo_ccaa": "ES-PV",
+    "nombre_ccaa": "País Vasco",
+    "zona": "Norte",
+    "poblacion_miles": 2216.0,
+    "capacidad_renovable_mw": 1650.0
+  },
+  {
+    "codigo_ccaa": "ES-AR",
+    "nombre_ccaa": " aragón ",
+    "zona": "Norte",
+    "poblacion_miles": 1341.0,
+    "capacidad_renovable_mw": 8900.0
+  }
+]

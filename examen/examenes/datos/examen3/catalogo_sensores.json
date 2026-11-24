@@ -1,0 +1,79 @@
+[
+  {
+    "sensor_id": "SENS-01",
+    "modelo": "AirSense-X2",
+    "zona_id": "Z01",
+    "anio_instalacion": 2022,
+    "estado": "Activo"
+  },
+  {
+    "sensor_id": "SENS-02",
+    "modelo": "AirSense-X2",
+    "zona_id": "Z01",
+    "anio_instalacion": 2023,
+    "estado": "Activo"
+  },
+  {
+    "sensor_id": "SENS-03",
+    "modelo": "UrbanNode-M1",
+    "zona_id": "Z02",
+    "anio_instalacion": 2021,
+    "estado": "Activo"
+  },
+  {
+    "sensor_id": "SENS-04",
+    "modelo": "UrbanNode-M1",
+    "zona_id": "Z02",
+    "anio_instalacion": 2022,
+    "estado": "Activo"
+  },
+  {
+    "sensor_id": "SENS-05",
+    "modelo": "InduAir-Pro",
+    "zona_id": "Z03",
+    "anio_instalacion": 2020,
+    "estado": "Activo"
+  },
+  {
+    "sensor_id": "SENS-06",
+    "modelo": "InduAir-Pro",
+    "zona_id": "Z03",
+    "anio_instalacion": 2023,
+    "estado": "Activo"
+  },
+  {
+    "sensor_id": "SENS-07",
+    "modelo": "EcoStat-Lite",
+    "zona_id": "Z04",
+    "anio_instalacion": 2022,
+    "estado": "Activo"
+  },
+  {
+    "sensor_id": "SENS-08",
+    "modelo": "EcoStat-Lite",
+    "zona_id": "Z04",
+    "anio_instalacion": 2024,
+    "estado": "Activo"
+  },
+  {
+    "sensor_id": "SENS-11",
+    "modelo": "AirSense-X2",
+    "zona_id": "Z01",
+    "anio_instalacion": 2024,
+    "estado": "Mantenimiento"
+  },
+  {
+    "sensor_id": "SENS-12",
+    "modelo": "UrbanNode-M1",
+    "zona_id": "Z02",
+    "anio_instalacion": 2024,
+    "estado": "Mantenimiento"
+  },
+  {
+    "sensor_id": "SENS-13",
+    "modelo": "EcoStat-Lite",
+    "zona_id": "Z04",
+    "anio_instalacion": 2024,
+    "estado": "Mantenimiento"
+  }
+]

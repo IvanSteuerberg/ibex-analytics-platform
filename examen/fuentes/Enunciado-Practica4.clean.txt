@@ -1,0 +1,360 @@
+Práctica 3: Aprendizaje no supervisado y MLOps con Spark
+OBJETIVOS
+ - Construir un sistema MLOps que gestione el ciclo de vida de los modelos. El sistema consiste en
+ preparar y versionar las características, entrenar de forma reproducible, buscar automáticamente los
+ hiperparámetros y guardar el historial de experimentos.
+ - Comprender y utilizar un pipeline de Spark MLlib (Transformer → Estimator → PipelineModel).
+ - Versionar las características con un feature store construido a mano para garantizar la
+ reproducibilidad.
+ - Conﬁgurar y usar Hyperopt (espacio de búsqueda, función objetivo y semillas).
+ - Conﬁgurar y usar MLﬂow a fondo (tracking, experimentos, runs, parámetros, métricas y comparación
+ de ejecuciones).
+ - Probar y validar todo el sistema, con algoritmos de no supervisado.
+ - Entender e implementar algoritmos de no supervisado.
+ - Exportar y visualizar los resultados en Power BI.
+CONTEXTO:
+Esta práctica se trata de extraer conocimiento de los datos con los que se ha trabajado en prácticas anteriores
+a través de aprendizaje automático. El objetivo es solo entrenar un modelo de forma reproducible, trazable y
+comparable. Esto es MLOps (Machine Learning Operations), el conjunto de prácticas y herramientas que
+gestionan el ciclo de vida completo de los modelos, de modo que cada experimento quede registrado (con
+qué datos, qué algoritmo, qué hiperparámetros y qué resultado) y se pueda comparar y reproducir después.
+Se trabaja sobre los mismos datos de la Práctica 2 (la capa gold). La práctica se divide en tres clases:
+ - Clase 1: El sistema MLOps. Construir el pipeline, versionar las features, montar el entorno de MLﬂow
+ y la búsqueda con Hyperopt. Probarlo con KMeans.
+ - Clase 2: Aprendizaje no supervisado. Fundamentos de ML y algoritmos DBSCAN y Gaussian Mixture
+ reutilizando el sistema de la Clase 1.
+ - Clase 3: Análisis y mejora. Profundizar en la visualización en Power BI y en la búsqueda con Hyperopt
+ + MLﬂow.
+Para la entrega es necesario presentar EL PROYECTO COMPLETO con el código ordenado, bien estructurado y
+funcionando, siguiendo el patrón MVC y la responsabilidad única.
+Atención: Es necesario pensar donde desarrollar esta parte de la aplicación
+ CLASE 1
+KMEANS
+Es un algoritmo de aprendizaje no supervisado (clustering) donde no hay una etiqueta correcta que predecir
+y el algoritmo busca por sí solo grupos de datos parecidos.
+En primer lugar, hay que importar la clase KMeans de la librería de Machine Learning de PySpark.
+ from pyspark.ml.clustering import KMeans
+Las características (features)
+La clase VectorAssembler se utiliza para combinar múltiples columnas de un DataFrame en una sola columna
+de "vectores de características", requerida por los algoritmos de Spark ML.
+ from pyspark.ml.feature import VectorAssembler
+Una vez se tiene el dataframe (con los datos ya limpios) se utiliza la clase VectorAssembler para sacar el vector
+de características. Estas características coinciden con el nombre de las columnas del dataframe.
+ vector_assembler = VectorAssembler(
+ inputCols=["caracteristica1", "caracteristica2", "caracteristica3"],
+ outputCol="features"
+ )
+ df_with_features = vector_assembler.transform(df)
+En ocasiones, añadir un StandardScaler antes de KMeans mejora los resultados cuando las variables están en
+distintas escalas. Puede ser necesario limpiar/ordenar o preparar los datos (StandardScaler, MinMaxScaler,
+MaxAbsScaler: normalizar datos).
+Entrenamiento y evaluación
+Posteriormente se emplea el algoritmo kmeans para entrenar el modelo.
+ KMeans(
+ k=3,
+ seed=1,
+ )
+ - setK(3): conﬁgura el número de clusters (grupos).
+ - setSeed(1): conﬁgura una semilla aleatoria para reproducibilidad.
+Se aplica el modelo entrenado al DataFrame para predecir el cluster de cada dato. Si se usa una pipeline, el
+.ﬁt se ejecuta sobre ella, tal y como se verá más adelante.
+ kmeans = KMeans().setK(2).setSeed(1) # 2 clusters
+ model = kmeans.ﬁt(df_with_features)
+El resultado es un nuevo DataFrame, predictions, que incluye una columna adicional llamada prediction con
+el número del cluster asignado.
+ predictions = model.transform(df_with_features)
+Por último, se crea un evaluador (ClusteringEvaluator) para calcular la métrica Silhouette y evaluar la calidad
+del clustering: valores cercanos a 1 indican buenos clusters; valores cercanos a 0, clusters solapados.
+ from pyspark.ml.evaluation import ClusteringEvaluator
+ evaluator = ClusteringEvaluator(
+ featuresCol="features",
+ predictionCol="prediction",
+ metricName="silhouette"
+ )
+ silhouette = evaluator.evaluate(predictions)
+ print(f"Silhouette distance = {silhouette}")
+KMeans entrena a partir de unas features que se han preparado con VectorAssembler, pero esas features
+no quedan guardadas en ningún sitio. Si mañana se cambia cómo se calculan (o no se recuerda qué
+columnas se usaron), el modelo deja de ser reproducible. Se necesita un sitio donde almacenar y
+versionar las features: el Feature Store.
+FEATURE STORE
+Un feature store es un repositorio centralizado donde se almacenan y documentan las características
+(features) utilizadas por los modelos de machine learning. Su función principal es garantizar la
+reproducibilidad y la consistencia entre los entornos de entrenamiento y de inferencia (usar un modelo
+entrenado para hacer predicciones sobre nuevos datos).
+Sin un feature store, las transformaciones aplicadas a los datos pueden perderse o variar entre versiones de
+código, generando modelos irreproducibles o inconsistentes. Al registrar las características y sus versiones,
+los equipos pueden reutilizar features ya procesadas, evitar duplicaciones y reducir los tiempos de
+preparación de datos.
+Además, los feature stores permiten compartir características entre equipos, integrarse con pipelines de
+datos (como Spark o Delta Lake) y mantener un historial completo de cambios, favoreciendo la trazabilidad y
+la gobernanza de los datos. Un feature store es, un catálogo de features creadas y versionadas, listas para el
+entrenamiento, organizado en bases de datos y tablas. El ejemplo de referencia es Databricks Feature Store,
+con su API (create_table, write_table, FeatureLookup, create_training_set).
+El Feature Store de Databricks no está disponible en local, así que guardaremos las features en una tabla
+(Delta/Parquet) con su clave (Ticker, Fecha), las columnas de features y una columna version. Para entrenar,
+se lee una versión concreta en lugar de recalcular.
+ # Guardar una versión de las features
+ df_features = df.withColumn("version", F.lit(1))
+ df_features.write.format("delta").mode("append").save("data/lake/features")
+ # Recuperar una versión concreta
+ features_v1 = (spark.read.format("delta").load("data/lake/features")
+ .ﬁlter(F.col("version") == 1))
+Delta Lake ofrece además versionado nativo (el time travel con versionAsOf visto en la Práctica 1) pero usar
+una columna versión explícita es más visible para este caso y permite popder trabajar con distintas versiones
+más cómodamente.
+Aunque se entrene con las mismas features, el modelo puede dar resultados distintos cada vez, por KMeans
+la implementación de Kmeans. Para que el sistema sea de verdad reproducible, hay que controlar ese azar.
+ REPRODUCIBILIDAD (LA SEMILLA O SEED)
+La reproducibilidad es uno de los pilares del MLOps, cada ejecución queda registrada con sus parámetros,
+código, datos y resultados, garantizando que los modelos puedan ser recreados en el futuro. Pero para poder
+recrear un resultado, además de guardar las features, hay que eliminar la aleatoriedad del entrenamiento.
+Varios elementos de MLlib usan números aleatorios (ver el apartado 1.2). Fijar la semilla hace que el mismo
+código, con las mismas features, dé siempre el mismo resultado.
+Muchos algoritmos de ML no son deterministas ya que contienen pasos que dependen de números
+aleatorios. Si no se controla ese azar, el mismo código, sobre los mismos datos, puede dar un resultado
+distinto en cada ejecución. Esto rompe varias cosas:
+ - Comparar se vuelve imposible: si se prueba k=3 hoy y k=3 mañana y la silhouette cambia, no sabes
+ si la diferencia se debe a algo que modiﬁcaste o solo al azar del arranque.
+ - No se puede depurar: un error que aparece solo a veces (porque depende de la inicialización
+ aleatoria) es muy difícil de reproducir y corregir.
+ - No se puede auditar ni reproducir: el pilar de MLOps de recrear un modelo en el futuro exige que,
+ dadas las mismas features y el mismo código, el resultado sea idéntico.
+Una semilla es el valor que inicializa el generador de números pseudoaleatorios. Fijándolo, la secuencia de
+"números al azar" es siempre la misma y, por tanto, el resultado es reproducible.
+La aleatoriedad puede venir de varias librerías a la vez. Para que un script sea reproducible conviene ﬁjar la
+semilla de todas las fuentes que se usen, al principio del programa:
+ import os, random
+ import numpy as np
+ SEED = 42
+ random.seed(SEED) # modulo random de Python
+ np.random.seed(SEED) # numpy (sklearn, pandas, DBSCAN...)
+Además, cada algoritmo de Spark MLlib que use azar tiene su propio parámetro seed, que hay que ﬁjar aparte
+(Spark no usa el random de Python). En KMeans:
+ kmeans = KMeans(featuresCol="features", k=3, seed=1)
+Con la seed ﬁja, dos entrenamientos sobre la versión 1 de las features (recuperada del Feature Store)
+producen exactamente la misma clasiﬁcación. Esto es lo que permite, por ejemplo, comprobar que unas
+features recuperadas reproducen el modelo original.
+Por tanto, hay que ﬁjar la semilla siempre que intervenga un componente estocástico (que usa azar). Existe
+una segunda fuente de azar, la de la búsqueda de hiperparámetros, que se verá y se ﬁjará en el apartado de
+Hyperopt.
+Una vez que existe un entrenamiento reproducible es nencesario programar el algoritmo de tal manera que
+se encadenen los pasos (preparar el vector de features, escalar, entrenar), en una la secuencia: el Pipeline.
+PIPELINE EN SPARK
+En Apache Spark, un pipeline es una secuencia estructurada de etapas que se ejecutan de forma ordenada
+para transformar los datos desde su estado original hasta un resultado ﬁnal, como un conjunto de datos
+procesado o un modelo de aprendizaje automático entrenado. El concepto de pipeline puede aplicarse en
+dos contextos principales:
+ - Pipeline en la ejecución de trabajos (Job Execution Pipeline): describe la ruta que siguen los datos a
+ través de las distintas transformaciones y acciones deﬁnidas en un programa Spark. Primero Spark
+ planiﬁca lo que tiene que hacer, luego divide el trabajo en etapas y cada etapa transforma los datos
+ hasta obtener el resultado ﬁnal.
+ - Pipeline en Spark MLlib (Machine Learning Pipeline): un pipeline es un objeto que encadena varias
+ etapas de procesamiento de datos y modelado, como si fuera una línea de montaje.
+En MLlib, un pipeline deﬁne un ﬂujo de transformación y modelado de datos reproducible, escalable y
+fácilmente reutilizable. Cada etapa del pipeline puede ser uno de los siguientes componentes:
+ - Transformer: componente que toma un DataFrame de entrada y devuelve otro DataFrame
+ transformado. Se utiliza para preparar o modiﬁcar los datos. Ejemplos: VectorAssembler,
+ StandardScaler.
+ - Estimator: componente que puede ser entrenado con datos para producir un Transformer.
+ Representa algoritmos de aprendizaje automático. Ejemplos: LogisticRegression,
+ DecisionTreeClassiﬁer.
+El ﬂujo dentro de un pipeline de MLlib sigue este orden: los Transformers realizan las transformaciones
+necesarias sobre los datos de entrada y los Estimators entrenan modelos a partir de esos datos
+transformados. El resultado ﬁnal es un PipelineModel, un modelo compuesto que encapsula todas las
+transformaciones y el modelo entrenado, permitiendo aplicar el mismo ﬂujo a nuevos conjuntos de datos.
+Para poder usarlo, se importa la siguiente librería:
+ from pyspark.ml import Pipeline
+Para seleccionar el transformador y el método de entrenamiento se utiliza la clase Pipeline.
+ pipeline = Pipeline(stages=[transformer, estimator])
+El parámetro stages puede contener cualquier número de etapas, desde 1 hasta muchas. Primero se ejecuta
+"transformer" y luego su salida es la entrada de "estimator". Por ejemplo, un pipeline más completo podría
+ser VectorAssembler (combina columnas) → StandardScaler (normaliza) → PCA (reduce la dimensionalidad)
+→ RandomForestClassiﬁer (entrena):
+ assembler = VectorAssembler(inputCols=iris.feature_names, outputCol="features")
+ scaler = StandardScaler(inputCol="features", outputCol="scaled_features")
+ pca = PCA(k=2, inputCol="scaled_features", outputCol="pca_features")
+ rf = RandomForestClassiﬁer(featuresCol="pca_features", labelCol="label")
+ pipeline = Pipeline(stages=[assembler, scaler, pca, rf])
+Para el caso de entrenamiento que se vio sobre el Kmeans, el pipeline encadena VectorAssembler →
+StandardScaler → KMeans, y se entrena de una sola llamada:
+→ RandomForestClassiﬁer (entrena):
+ model = pipeline.ﬁt(data)
+ predictions = model.transform(data)
+Ya esta el pipeline reproducible. Pero solo se ha entrenado con un número de clusters ﬁjo (k=3). ¿Es el mejor?
+Para saberlo habría que probar k=2, 3, 4, 5… a mano, uno por uno, comparando la silhouette. Eso es tedioso
+y poco sistemático. Es necesario implementar algo que pruebe automáticamente muchas combinaciones de
+hiperparámetros: Hyperopt
+HYPEROPT
+Hyperopt es una librería de Python enfocada en la optimización automática de hiperparámetros. Utiliza
+técnicas avanzadas como búsqueda bayesiana, TPE (Tree-structured Parzen Estimator) y simulated annealing
+para explorar de manera eﬁciente el espacio de posibles conﬁguraciones de un modelo.
+ pip install hyperopt
+Una de sus mayores ventajas es su integración con Apache Spark, que permite distribuir los experimentos de
+búsqueda en un clúster, ejecutando múltiples conﬁguraciones en paralelo. Esto acelera notablemente el
+proceso de optimización y permite encontrar combinaciones óptimas en menos tiempo, incluso con grandes
+volúmenes de datos o modelos complejos. Hyperopt se utiliza tanto en ﬂujos manuales como en combinación
+con AutoML y MLﬂow, registrando los resultados de las búsquedas y facilitando la comparación entre
+diferentes estrategias de ajuste.
+Para poder usar esta herramienta, se deﬁne el espacio de búsqueda de los hiperparámetros del algoritmo.
+ from hyperopt import hp, STATUS_OK
+ space = {
+ 'param1': hp.choice('param1', [10, 20, 50]),
+ 'param2': hp.choice('param2', [5, 10, 15])
+ }
+También se puede emplear:
+ space = {"k": hp.quniform("k", 2, 4, 1)} # 2, 3 o 4 (como ﬂoat)
+ k = int(params["k"])
+ - hp.quniform: rango numérico con paso ﬁjo. Todas las posiciones del rango son igual de probables. Se
+ usa cuando el parámetro es ordinal y tiene orden y distancia entre valores (número de clusters,
+ profundidad, vecinos).
+ - hp.choice: opciones discretas sin necesidad de que estén ordenadas (p. ej., ["lbfgs", "saga", "adam"]).
+ Para categorías puras, el algoritmo no asume que una opción esté "más cerca" de otra.
+A continuación, se deﬁne la función objetivo. Si Hyperopt minimiza la función objetivo y lo que se quiere
+es maximizar la exactitud (accuracy), se devuelve -accuracy para que el máximo se convierta en mínimo.
+ def objective(params):
+ with mlﬂow.start_run():
+ …
+ return {'loss': -accuracy, 'status': STATUS_OK}
+Por ejemplo, para el caso del kmeans, se puede usar silhouette como métrica:
+ return {"loss": -ﬂoat(silhouette), "status": STATUS_OK}
+Se deﬁne el objetivo y la función a ejecutar.
+ - trials = Trials(): crea un objeto que almacena información de todas las iteraciones (parámetros
+ probados, métricas, etc.).
+ - fmin(...): la función que ejecuta la optimización de hiperparámetros.
+ - fn=objective: la función que se quiere minimizar.
+ - space=space: espacio de búsqueda de parámetros.
+ - algo=tpe.suggest: algoritmo de búsqueda (Tree-structured Parzen Estimator).
+ - max_evals=5: número máximo de combinaciones a probar. MUY importante para controlar el tiempo
+ de ejecución o mejorar los resultados.
+ - best: la mejor combinación de parámetros encontrada.
+ trials = Trials()
+ best = fmin(fn=objective, space=space, algo=tpe.suggest, max_evals=5, trials=trials)
+ print("Mejor conﬁguración:", best)
+Reproducibilidad: la segunda semilla
+En el apartado 3 ﬁjamos la semilla del modelo (KMeans(seed=1)). Pero Hyperopt tiene su propia aleatoriedad:
+decide al azar qué combinaciones prueba. Para que la búsqueda también sea reproducible, se ﬁja su semilla
+con rstate:
+ import numpy as np
+ best = fmin(fn=objective, space=space, algo=tpe.suggest,
+ max_evals=5, trials=Trials(),
+ rstate=np.random.default_rng(42))
+Así, el sistema queda totalmente reproducible: la seed del modelo ﬁja cada entrenamiento, y la de Hyperopt
+ﬁja qué combinaciones se prueban.
+Hyperopt prueba muchas combinaciones y da la mejor, pero todas esas pruebas (qué k se probó, qué
+silhouette dio cada una) se pierden cuando el programa termina. No queda un historial que se pueda
+consultar, comparar o reproducir más tarde. Es necesario poder registrar cada intento. Para ello se utiliza
+MLﬂow. De hecho, la función objetivo ya abre un with mlﬂow.start_run(): ahí es donde entra MLﬂow.
+MLFLOW
+MLﬂow es un marco de trabajo open source de MLOps diseñado para gestionar el ciclo de vida completo de
+los modelos de aprendizaje automático. Se integra fácilmente con cualquier entorno o herramienta existente
+y puede utilizarse desde diversos lenguajes de programación o mediante una API REST.
+Un experimento en MLﬂow es un proyecto donde se registran todos los intentos de entrenamiento de
+modelos para un mismo problema, contiene muchas runs, permite organizar las pruebas y cada experimento
+tiene un experiment_id y un nombre.
+Una run es un registro individual de entrenamiento dentro de un experimento. Contiene parámetros,
+métricas, modelos y artefactos de esa ejecución especíﬁca. Cada run tiene un run_id único. Sirve para
+comparar ejecuciones diferentes bajo el mismo experimento.
+Esta jerarquía experimento → runs es justo lo que nos da el historial organizado: usamos el nombre del
+experimento para separar "por algoritmo y por dato" (p. ej. kmeans_BBVA), y dentro de él cada run es una
+combinación de hiperparámetros (cada intento de Hyperopt). Así, el azar que antes se perdía queda guardado
+y comparable.
+Una de las grandes ventajas de MLﬂow es que no impone una pila especíﬁca. Su objetivo principal es facilitar
+la trazabilidad, la reproducibilidad y el despliegue de modelos. MLﬂow se organiza en cuatro componentes
+fundamentales:
+ - Tracking (Seguimiento): registra todas las ejecuciones de código (runs), almacenando parámetros,
+ métricas, artefactos y versiones de código. Los runs pueden agruparse en experimentos.
+ - Projects (Proyectos): estructuras que encapsulan el código, los entornos de ejecución y las
+ dependencias.
+ - Models (Modelos): permite versionar y desplegar modelos de forma controlada, integrándose con
+ frameworks como TensorFlow, PyTorch o Scikit-learn.
+ - Model Registry (Registro de Modelos): catálogo centralizado donde se almacenan, validan y gestionan
+ las versiones de los modelos. Es fundamental para la gobernanza: permite rastrear qué versión fue
+ usada en producción, quién la aprobó y qué datos se usaron.
+En consola, se instala la librería.
+ pip install pyspark mlﬂow
+Y se importa:
+ import mlﬂow
+ import mlﬂow.spark
+Para el almacenamiento de las simulaciones en local se tiene que tener en cuenta:
+ - mlﬂow.set_tracking_uri(uri): conﬁgura dónde MLﬂow guardará la información (runs, métricas,
+ parámetros, etc.). "uri" es la ruta local.
+ import os
+ local_mlﬂow_path = os.path.abspath("mlruns")
+ mlﬂow.set_tracking_uri(f"ﬁle:///{local_mlﬂow_path}")
+ - mlﬂow.set_experiment(name): crea o selecciona un experimento donde se registrarán las runs.
+ mlﬂow.set_experiment("Name")
+ - with mlﬂow.start_run() as run: inicia una run de entrenamiento dentro del experimento activo. "as
+ run" guarda información de la run actual: run.info.run_id (identiﬁcador único), run.info.start_time
+ (cuándo comenzó) y otra metadata. El bloque with asegura que la run se cierre automáticamente al
+ terminar, incluso si ocurre un error.
+ - mlﬂow.log_param(key, value): registra un parámetro. Ejemplo: mlﬂow.log_param("max_depth", 5).
+ - mlﬂow.log_metric(key, value): registra una métrica para evaluar el modelo. Ejemplo:
+ mlﬂow.log_metric("accuracy", accuracy).
+ - mlﬂow.spark.save_model(model, path): guarda un modelo de Spark en la ruta indicada. Solo guarda
+ localmente.
+ - mlﬂow.spark.log_model(model, path): registra un modelo de Spark MLlib dentro de la run activa. A
+ diferencia de save_model, lo guarda como artefacto asociado a la run, lo que permite recuperarlo
+ más tarde con mlﬂow.spark.load_model, registrar métricas y parámetros junto al modelo, y comparar
+ distintas ejecuciones.
+ - mlﬂow.list_experiments(): listar experimentos.
+ - mlﬂow.search_runs(experiment_ids=[id]): listar runs de un experimento. Hay que conocer la id del
+ experimento.
+ experiment = mlﬂow.get_experiment_by_name("Name")
+ experiment_id = experiment.experiment_id
+ runs_df = mlﬂow.search_runs(experiment_ids=[experiment_id])
+Devuelve un DataFrame de pandas con columnas: run_id, metrics.<nombre>, params.<nombre>, status
+(FINISHED/RUNNING/FAILED), start_time, end_time. Por ejemplo, para comparar por una métrica:
+ runs_df = mlﬂow.search_runs(experiment_ids=[experiment_id])
+ runs_df_sorted = runs_df.sort_values(by="metrics.accuracy", ascending=False)
+ print("Comparativa de runs por accuracy:")
+ for idx, row in runs_df_sorted.iterrows():
+ print(f"Run ID: {row['run_id']}, num_trees: {row['params.num_trees']}, "
+ f"accuracy: {row['metrics.accuracy']}")
+Para ejecutar el pipeline registrando en MLﬂow:
+ # Entrenamiento y registro del modelo
+ with mlﬂow.start_run() as run:
+ model = pipeline.ﬁt(data)
+Con Hyperopt + MLﬂow se prueban muchas conﬁguraciones y se registran todas. El paso ﬁnal sería que el
+propio sistema eligiera también el algoritmo: AutoML.
+AUTOML
+AutoML (Automated Machine Learning) es el proceso de automatizar la selección del algoritmo más
+adecuado y la optimización de sus hiperparámetros a partir de un conjunto de datos. En lugar de que el
+cientíﬁco de datos pruebe manualmente diferentes modelos y conﬁguraciones, AutoML ejecuta múltiples
+combinaciones, evaluando su rendimiento y eligiendo las mejores opciones de manera automática.
+Esta técnica puede ofrecer resultados sólidos y rápidos, especialmente cuando se requiere una línea base o
+una validación temprana de hipótesis. Sin embargo, AutoML no reemplaza el trabajo humano ya que la
+ingeniería de características, la limpieza de datos y el ajuste ﬁno siguen siendo esenciales para alcanzar un
+rendimiento óptimo.
+El uso de AutoML puede implicar costes computacionales elevados, ya que suele evaluar un gran número de
+conﬁguraciones. Por ello, es recomendable planiﬁcar los recursos y monitorizar su consumo. Aun así, su
+capacidad para ofrecer un modelo funcional en poco tiempo lo convierte en una herramienta valiosa en la
+experimentación y el prototipado de soluciones de machine learning.
+AutoML es el último eslabón del sistema, pero la herramienta de referencia, Databricks AutoML, no está
+disponible en local. Por eso, en esta práctica, el papel de "probar automáticamente la mejor conﬁguración"
+lo cumple la combinación Hyperopt + MLﬂow que se acaba de deﬁnir, es decir, no elige el algoritmo
+automaticamente, pero sí busca y registra automáticamente los mejores hiperparámetros.
+EJERCICIOS
+Todos los ejercicios usan los datos de la Práctica 2 (la capa gold). Indica claramente a qué ejercicio pertenece
+cada sección del código (comentario + print con el número). La lógica se escribe como funciones reutilizables
+en el modelo, cada ejercicio las llama y muestra la comprobación pedida.
+ - Ej1: Crea una Pipeline con MLﬂow en Spark que utilice VectorAssembler y KMeans, con el objetivo de
+ que pueda clasiﬁcar los datos que se proporcionen. Utiliza únicamente los datos de BBVA
+ correspondientes al Valor de Apertura y Valor de Cierre, con el ﬁn de clasiﬁcar cada día según su
+ comportamiento en el mercado. Muestra el número de agrupaciones correcto. (No usar Hyperopt).
+ - Ej2: Partiendo del Ej1, implementa una búsqueda automatizada de hiperparámetros con Hyperopt
+ para encontrar el mejor número de clusters k (al menos 5 valores) de KMeans sobre el dataset
+ proporcionado, utilizando otra métrica distinta a la anterior, y registra cada intento en MLﬂow.
+ Muestra el número de agrupaciones seleccionado por Hyperopt. Fija las dos seeds (la del modelo y
+ la de Hyperopt) y explica en un comentario qué ﬁja cada una.
+ - Ej3: Crea una función que permita recuperar todas las runs ejecutadas en un proyecto, ordénalas por
+ el valor de la métrica, e imprime por pantalla el id de cada run, seguido de los parámetros que has
+ almacenado y el valor de la métrica obtenida.
+ - Ej4 (opcional): Crea funciones para guardar las features usadas en los ej anteriores con una columna
+ version, y para recuperar una versión concreta. Guarda la versión 1, recupérala, reentrena y
+ comprueba (gracias a la seed ﬁja) que obtienes el mismo resultado. Explica en un comentario por qué
+ esto favorece la reproducibilidad.
+- Ej5 (opcional): Repite el entrenamiento con MLﬂow + Hyperopt usando otro conjunto de datos (otra
+ empresa de la gold u otras columnas) y guárdalo en un experimento distinto. Muestra la lista de
+ experimentos disponibles y, para cada uno, su mejor run. Comenta cómo la separación en experimentos
+ permite comparar el mismo algoritmo sobre datos distintos.
