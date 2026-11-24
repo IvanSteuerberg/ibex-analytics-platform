@@ -32,3 +32,8 @@ EXPORT_PATH_HECHO = (EXPORT_DIR / "hecho_cotizacion").as_posix()
 EXPORT_PATH_DIM_EMPRESA = (EXPORT_DIR / "dim_empresa").as_posix()
 EXPORT_PATH_DIM_SECTOR = (EXPORT_DIR / "dim_sector").as_posix()
 EXPORT_PATH_DIM_FECHA = (EXPORT_DIR / "dim_fecha").as_posix()
+
+# ML
+
+ML_RUNS_PATH = (PROJECT_ROOT / "mlruns")
+FEATURES_PATH = (LAKE_DIR / "features").as_posix()
