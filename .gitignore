@@ -133,3 +133,7 @@ powerbi/**/.pbi/cache.abf
 powerbi/**/.pbi/localSettings.json
 # El .pbix se genera al final para la entrega (binario)
 powerbi/*.pbix
+
+# --- Práctica 3 (MLOps) ---
+mlruns/
+data/lake/features/

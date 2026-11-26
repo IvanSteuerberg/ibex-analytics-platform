@@ -1,0 +1,259 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-noshorthands]{babel} % noshorthands: que " no se convierta en diéresis
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{nosep}
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2em} % evita que el código largo se salga del margen
+
+% Código en línea: \code{spark.read}. Los guiones bajos se escriben \_
+\newcommand{\code}[1]{\texttt{#1}}
+% Hueco para lo que falta por escribir
+\newcommand{\pendiente}{\textit{Pendiente.}}
+
+\title{Práctica 3: Aprendizaje no supervisado y MLOps con Spark\\
+\large Decisiones tomadas en cada ejercicio}
+\author{Grupo 4: Iván y Álvaro}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Arquitectura}
+La Práctica 3 se ha desarrollado dentro del mismo proyecto (\code{ibex-analytics-platform}), como una capa nueva de aprendizaje automático que consume directamente la tabla de hechos \code{hecho\_cotizacion} de la capa gold (Práctica 1) sin modificar los módulos anteriores. Se mantiene el patrón MVC y la separación de responsabilidades en ficheros específicos:
+\begin{itemize}
+    \item \textbf{Configuración:} \code{src/config/ml\_config.py} centraliza las semillas (\code{SEED\_MODELO = 42}, \code{SEED\_HYPEROPT = 42}), las columnas de entrada (\code{Open}, \code{Close}), los tickers (\code{BBVA.MC}, \code{SAN.MC}), el rango de clusters (\code{K\_MIN = 2}, \code{K\_MAX = 6}), \code{MAX\_EVALS = 10}, las métricas (\code{silhouette} y \code{davies\_bouldin}), el espacio de búsqueda de Hyperopt, la configuración de Clase~2 (\code{COLS\_CORRELACION}, \code{FEATURES\_MERCADO}, \code{K\_MERCADO\_MIN = 2}, \code{K\_MERCADO\_MAX = 5}, \code{ALGORITMOS\_MERCADO}) y el silenciado de logs informativos de MLflow y Spark. \code{src/config/paths.py} añade \code{FEATURES\_PATH} y \code{MLFLOW\_TRACKING\_URI}.
+    \item \textbf{Modelos:}
+    \begin{itemize}
+        \item \code{src/models/clustering\_pipeline.py} (\code{ClusteringPipelineModel}): filtra features desde la gold, monta el \code{Pipeline} de MLlib (\code{VectorAssembler} $\rightarrow$ \code{StandardScaler} $\rightarrow$ \code{KMeans} o \code{GaussianMixture}), entrena, calcula \code{silhouette} y \code{davies\_bouldin}, extrae pesos de mezcla, tablas cruzadas por sector y compara particiones (ARI).
+        \item \code{src/models/market\_features.py} (\code{MarketFeaturesModel}): calcula variables intradía (\code{Return}, \code{RangeLow}, \code{RangeOpen}, \code{LogVolumeRel}), la matriz de correlación de Pearson y las agregaciones y correlaciones sector-mes.
+        \item \code{src/models/feature\_store.py} (\code{FeatureStoreModel}): feature store manual en Delta Lake con columna \code{version}, escritura idempotente mediante \code{replaceWhere} y lectura por versión.
+        \item \code{src/models/experiment\_tracker.py} (\code{ExperimentTrackerModel}): configura el tracking local de MLflow, registra parámetros, métricas y el modelo (\code{log\_model}), lista experimentos y ordena runs.
+        \item \code{src/models/hyperparam\_search.py} (\code{HyperparamSearchModel}): ejecuta la búsqueda de \code{k} con Hyperopt (\code{fmin} y \code{tpe.suggest}) registrando cada intento en MLflow.
+    \end{itemize}
+    \item \textbf{Controlador y vista:} \code{src/controllers/ml\_controller.py} (\code{MLController}) orquesta los nueve ejercicios (Clase~1 y Clase~2) conectando los modelos con la vista; \code{src/views/ml\_view.py} (\code{MLView}) formatea las salidas por consola.
+    \item \textbf{Rutas y ejecución:} las salidas se guardan en \code{mlruns/} (\code{MLFLOW\_TRACKING\_URI}) y \code{data/lake/features/} (\code{FEATURES\_PATH}), ambas calculadas con \code{pathlib} a partir de \code{PROJECT\_ROOT} sin rutas absolutas escritas a mano. Todo el flujo se ejecuta desde la raíz del proyecto con \code{python main.py} (bloque \code{PRÁCTICA 3}).
+\end{itemize}
+
+\section*{Clase 1: sistema MLOps y clustering KMeans}
+
+\subsection*{Ej1: pipeline de MLlib y KMeans sobre BBVA}
+\begin{itemize}
+    \item \textbf{Función:} \code{ejecutar\_ej1} de \code{MLController} llama a \code{cargar\_features}, \code{construir\_pipeline} y \code{evaluar\_ks} de \code{ClusteringPipelineModel}. El pipeline encadena \code{VectorAssembler} (\code{["Open", "Close"]}), \code{StandardScaler} (\code{withMean=True}, \code{withStd=True}) y \code{KMeans} ($k \in \{2, 3, 4, 5, 6\}$, \code{seed=42}), sin Hyperopt. Cada $k$ se evalúa con \code{ClusteringEvaluator} (\code{silhouette}) y se registra en \code{kmeans\_BBVA\_ej1}.
+    \item \textbf{Por qué:} \code{VectorAssembler} empaqueta las columnas numéricas en el vector que exige Spark MLlib. Se añade \code{StandardScaler} porque KMeans utiliza distancia euclídea y, si las variables tuvieran escalas distintas, la de mayor magnitud dominaría el agrupamiento; estandarizar a media cero y desviación típica uno deja el pipeline preparado para combinar precios con porcentajes o volúmenes.
+    \item \textbf{Resultado:} sobre las 535 sesiones de \code{BBVA.MC} (del 1-10-2024 al 4-11-2026), la mejor \code{silhouette} se alcanza con $k=6$ (\code{0,8205}). Los tamaños de los clusters para $k=6$ son: cluster~0 con 122 días, cluster~1 con 72, cluster~2 con 127, cluster~3 con 54, cluster~4 con 69 y cluster~5 con 91.
+    \item \textbf{Interpretación:} un análisis auxiliar del modelo $k=6$ sobre \code{BBVA.MC} muestra una correlación entre \code{Open} y \code{Close} de \code{0,9987}, con una diferencia media absoluta $|Close - Open| = 0,1889$\,\texteuro{} frente a un rango de cierre de \code{8,7940}\,\texteuro{} a \code{25,4100}\,\texteuro{}. Como \code{Open} $\approx$ \code{Close}, casi todas las sesiones caen sobre la diagonal y los clusters no separan «tipos de día» (alcistas, bajistas o muy volátiles), sino tramos de cotización y periodos temporales: alrededor de 9,6\,\texteuro{} (cluster~5, oct~2024--abr~2025), 12,8\,\texteuro{} (cluster~0, ene--ago~2025), 16,3\,\texteuro{} (cluster~4, ago--nov~2025), 19,1\,\texteuro{} (cluster~2, nov~2025--jun~2026), 21,8\,\texteuro{} (cluster~1, ene--nov~2026) y 24,7\,\texteuro{} (cluster~3, jul--oct~2026). Para clasificar realmente el comportamiento intradía habría que usar variables relativas independientes del nivel de precio, como \code{Variacion\_Intradia\_Pct} o \code{Rango\_Dia}, que ya existen en la capa gold.
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{cccccc}
+\toprule
+$k$ & 2 & 3 & 4 & 5 & 6 \\
+\midrule
+Silhouette & 0,8029 & 0,7942 & 0,7388 & 0,7338 & \textbf{0,8205} \\
+\bottomrule
+\end{tabular}
+\caption{Evaluación manual de KMeans sobre \code{BBVA.MC} (Ej1, mayor es mejor).}
+\end{table}
+
+\subsection*{Ej2: búsqueda con Hyperopt, Davies-Bouldin y semillas}
+\begin{itemize}
+    \item \textbf{Función:} \code{HyperparamSearchModel.buscar\_k} con \code{fmin} (\code{tpe.suggest}, \code{max\_evals=10}, \code{rstate} con semilla~42) sobre el espacio \code{hp.quniform("k", K\_MIN - 0.5, K\_MAX + 0.5, 1)} ($[1{,}5,\ 6{,}5]$ con paso~1), registrando cada intento en el experimento \code{kmeans\_BBVA} de MLflow. La métrica objetivo es \code{davies\_bouldin} (\code{ClusteringPipelineModel}).
+    \item \textbf{Por qué:}
+    \begin{itemize}
+        \item \textit{Métrica Davies-Bouldin:} en Spark, \code{ClusteringEvaluator} solo ofrece \code{silhouette}, y \code{trainingCost} (la inercia) no sirve para elegir $k$ porque siempre disminuye al aumentar el número de grupos. Por ello se calcula Davies-Bouldin con scikit-learn (\code{davies\_bouldin\_score}) sobre los vectores escalados de una empresa (535 filas). Como mide la razón entre dispersión interna y separación entre centroides, menor es mejor, así que pasa directamente como \code{loss} de Hyperopt sin invertir el signo.
+        \item \textit{Margen $\pm 0{,}5$ en \code{quniform}:} \code{hp.quniform} muestrea una uniforme continua y redondea al múltiplo entero más cercano; sin ampliar a $[1{,}5,\ 6{,}5]$, los extremos $k=2$ y $k=6$ tendrían la mitad de ancho de intervalo que $3, 4, 5$ y saldrían con la mitad de probabilidad.
+        \item \textit{Las dos semillas:} \code{SEED\_MODELO = 42} fija la inicialización de los centroides de \code{KMeans} (mismo dato + misma semilla = mismo modelo); \code{SEED\_HYPEROPT = 42} (\code{rstate}) fija la secuencia pseudoaleatoria con la que TPE propone valores de $k$ en cada intento (mismo espacio + misma semilla = misma búsqueda). Además, \code{fijar\_semillas(42)} inicializa \code{random} y \code{numpy.random}.
+    \end{itemize}
+    \item \textbf{Resultado:} Hyperopt selecciona $k=6$, con \code{davies\_bouldin = 0,3998} (y \code{silhouette = 0,8205}).
+    \item \textbf{Interpretación:} \code{silhouette} (Ej1) y \code{davies\_bouldin} (Ej2) coinciden en que $k=6$ es la mejor partición para \code{BBVA.MC}, lo que refuerza la elección bajo dos criterios distintos. Al fijar ambas semillas, toda la optimización es reproducible de principio a fin.
+\end{itemize}
+
+\subsection*{Ej3: recuperación y ordenación de runs en MLflow}
+\begin{itemize}
+    \item \textbf{Función:} \code{ExperimentTrackerModel.runs\_ordenadas}, que obtiene el experimento \code{kmeans\_BBVA} con \code{mlflow.get\_experiment\_by\_name}, consulta sus ejecuciones mediante \code{mlflow.search\_runs} y las ordena por \code{metrics.davies\_bouldin} ascendente; \code{MLView.mostrar\_runs} imprime cada \code{run\_id}, sus parámetros y la métrica.
+    \item \textbf{Por qué:} trabajar sobre el DataFrame de \code{search\_runs} permite inspeccionar y comparar programáticamente todas las pruebas de Hyperopt sin depender de la interfaz gráfica.
+    \item \textbf{Resultado:} en la ejecución limpia se listan 10 runs ordenadas desde la mejor ($k=6$, \code{davies\_bouldin = 0,3998}, \code{run\_id = c8a1c494ab384292870c53f3500b17b6}) hasta $k=3$ (\code{davies\_bouldin = 0,5039}). Si se vuelve a ejecutar \code{main.py} sin borrar \code{mlruns/}, MLflow conserva el historial y se muestran las 20 runs acumuladas.
+    \item \textbf{Interpretación:} Hyperopt repite valores porque se piden \code{MAX\_EVALS = 10} intentos sobre un espacio de solo 5 enteros ($\{2, 3, 4, 5, 6\}$) y no evita los ya evaluados: probó $k=5$ tres veces, $k=2$, $k=3$ y $k=4$ dos veces cada uno y $k=6$ una vez. Además, \code{tpe.suggest} dedica por defecto los primeros 20 intentos (\code{n\_startup\_jobs}) a muestrear al azar antes de construir su modelo, así que con 10 intentos la búsqueda es en la práctica aleatoria (y reproducible gracias a \code{rstate}). Con un espacio tan pequeño bastaría probar los 5 valores; TPE aporta más cuando hay varios hiperparámetros o rangos amplios. Como \code{SEED\_MODELO} es fija, las evaluaciones repetidas de un mismo $k$ dan exactamente el mismo índice de Davies-Bouldin.
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ccc}
+\toprule
+$k$ & Intentos en Ej3 (ejecución limpia) & Davies-Bouldin \\
+\midrule
+6 & 1 & \textbf{0,3998} \\
+5 & 3 & 0,4533 \\
+2 & 2 & 0,4820 \\
+4 & 2 & 0,4927 \\
+3 & 2 & 0,5039 \\
+\bottomrule
+\end{tabular}
+\caption{Resumen de las 10 runs de Hyperopt en \code{kmeans\_BBVA} ordenadas por Davies-Bouldin (menor es mejor).}
+\end{table}
+
+\subsection*{Ej4 (opcional): feature store versionado y reproducibilidad}
+\begin{itemize}
+    \item \textbf{Función:} \code{guardar\_version} y \code{leer\_version} de \code{FeatureStoreModel} sobre la tabla Delta \code{data/lake/features}. Añade la columna \code{version} (\code{VERSION\_FEATURES = 1}) y escribe con \code{mode("overwrite")} y \code{replaceWhere} (\code{"version = 1"}). \code{ejecutar\_ej4} recupera el mejor $k$ de MLflow ($k=6$), guarda la v1, la lee, reentrena y compara asignaciones y métrica.
+    \item \textbf{Por qué:} versionar las features en Delta congela los datos exactos de entrada de un experimento para poder auditar o reconstruir el modelo aunque cambien la capa gold o las transformaciones futuras. Usar \code{replaceWhere} hace que guardar la misma versión sea idempotente: sustituye solo esa partición lógica sin duplicar filas ni alterar otras versiones.
+    \item \textbf{Resultado:} el reentrenamiento con $k=6$ sobre el feature store v1 obtiene asignaciones idénticas (\code{True}, los 535 días en los mismos clusters) y la misma métrica (\code{True}, \code{davies\_bouldin} de \code{0,3998} frente a \code{0,3998}).
+    \item \textbf{Interpretación:} la combinación de datos congelados en el feature store y \code{SEED\_MODELO} fija garantiza un entrenamiento determinista y auditable, cumpliendo el principio de reproducibilidad de MLOps.
+\end{itemize}
+
+\subsection*{Ej5 (opcional): comparación entre experimentos}
+\begin{itemize}
+    \item \textbf{Función:} \code{MLController.ejecutar\_ej5} lanza \code{HyperparamSearchModel.buscar\_k} sobre Santander (\code{SAN.MC}) en el experimento \code{kmeans\_SAN} y luego llama a los métodos \code{listar\_experimentos("kmeans\_")} y \code{mejor\_run} de \code{ExperimentTrackerModel}.
+    \item \textbf{Por qué:} separar en experimentos distintos por algoritmo y conjunto de datos (\code{kmeans\_BBVA}, \code{kmeans\_SAN}, \code{kmeans\_BBVA\_ej1}) evita mezclar runs de series distintas y permite comparar el mismo algoritmo bajo idénticas métricas.
+    \item \textbf{Resultado:} se listan los tres experimentos disponibles y su mejor run (tabla~3; en la re-ejecución cambian los \code{run\_id}, manteniéndose $k=5$ con \code{0,4042} en \code{SAN.MC} y $k=6$ con \code{0,3998} en \code{BBVA.MC}).
+    \item \textbf{Interpretación:} incluso entre dos bancos del mismo sector y con las mismas columnas (\code{Open}, \code{Close}), la estructura de tramos de precio difiere: Santander alcanza su menor índice de Davies-Bouldin en $k=5$ (\code{0,4042}, frente a \code{0,4361} con $k=6$) y BBVA en $k=6$. La organización en experimentos independientes deja esta comparativa registrada de forma clara.
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{llcc}
+\toprule
+Experimento & Mejor \code{run\_id} (ejecución limpia) & $k$ & Davies-Bouldin \\
+\midrule
+\code{kmeans\_SAN} & \code{d1947058e04d464f9f0fdeeacb7209eb} & 5 & 0,4042 \\
+\code{kmeans\_BBVA} & \code{c8a1c494ab384292870c53f3500b17b6} & 6 & \textbf{0,3998} \\
+\code{kmeans\_BBVA\_ej1} & \code{7aa80d702d5546dbaf73e88be576b787} & 6 & 0,3998 \\
+\bottomrule
+\end{tabular}
+\caption{Comparativa de los experimentos registrados en MLflow (Ej5).}
+\end{table}
+
+\section*{Clase 2: correlación y otros algoritmos}
+
+\subsection*{Ej6: variables derivadas y matriz de correlación de Pearson}
+\begin{itemize}
+    \item \textbf{Función:} \code{ejecutar\_ej6} de \code{MLController} llama a \code{agregar\_variables\_mercado} y a \code{matriz\_correlacion} de \code{MarketFeaturesModel} (\code{src/models/market\_features.py}) sobre \code{hecho\_cotizacion}. Esta descarta los nulos, agrupa las 9 variables de \code{COLS\_CORRELACION} con \code{VectorAssembler} y calcula la matriz de Pearson mediante \code{Correlation.corr} (\code{pyspark.ml.stat}). \code{MLView} imprime la tabla y el resumen.
+    \item \textbf{Por qué:} antes de agrupar conviene medir la relación lineal entre variables para detectar columnas redundantes y evitar que una misma magnitud domine el clustering. Las tres variables derivadas miden el comportamiento intradía relativo al precio de la sesión:
+    \[
+        \text{Return} = \frac{\text{Close} - \text{Open}}{\text{Open}}, \qquad
+        \text{RangeLow} = \frac{\text{High} - \text{Low}}{\text{Low}}, \qquad
+        \text{RangeOpen} = \frac{\text{High} - \text{Low}}{\text{Open}}.
+    \]
+    \item \textbf{Resultado:} se utilizan \code{18\,360} filas válidas (de \code{19\,260} totales en la gold, descartando las \code{900} filas sin \code{Sentimiento}). La matriz completa de Pearson ($9 \times 9$, 3 decimales) se muestra en la tabla~4.
+    \item \textbf{Interpretación:}
+    \begin{itemize}
+        \item \textit{Variables redundantes:} \code{Open}, \code{High}, \code{Low} y \code{Close} presentan correlación \code{1,000} entre sí porque todas miden el nivel absoluto de precio de cada acción. Además, \code{RangeLow} y \code{RangeOpen} tienen $r = 0{,}999$, ya que ambas normalizan la misma amplitud intradía (\code{High - Low}).
+        \item \textit{Variables que apenas correlacionan con el resto:} \code{Return} ($\max |r| = 0{,}049$, con \code{RangeLow}), \code{Sentimiento} ($\max |r| = 0{,}066$, con \code{RangeLow}) y \code{Volume} ($\max |r| = 0{,}237$, con \code{Low}).
+        \item \textit{Correlación negativa entre \code{Volume} y precio:} \code{Volume} correla en torno a \code{-0,236} / \code{-0,237} con \code{Open}, \code{High}, \code{Low} y \code{Close}. Esto responde a un efecto transversal entre empresas del mercado: las acciones con precio unitario más bajo tienden a negociar más títulos que las acciones de precio elevado. Conviene interpretarlo con prudencia: la magnitud es débil ($|r| \approx 0{,}24$) y refleja diferencias de escala entre tickers, no que al subir una acción caiga su actividad.
+        \item \textit{Selección para clustering:} se descartan \code{Open}, \code{High}, \code{Low} y \code{Close} (para no agrupar por nivel absoluto de precio ni repetir información), se elige una sola medida de amplitud (\code{RangeOpen}), junto con \code{Return} (dirección intradía) y \code{Volume} normalizado respecto a la media de cada empresa (para medir actividad relativa sin sesgo de tamaño).
+    \end{itemize}
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+ & Open & High & Low & Close & Volume & Return & RangeLow & RangeOpen & Sentimiento \\
+\midrule
+Open        & 1,000  & 1,000  & 1,000  & 1,000  & -0,236 & -0,006 & 0,067  & 0,068  & 0,011 \\
+High        & 1,000  & 1,000  & 1,000  & 1,000  & -0,236 & 0,001  & 0,072  & 0,074  & 0,011 \\
+Low         & 1,000  & 1,000  & 1,000  & 1,000  & -0,237 & 0,002  & 0,061  & 0,062  & 0,012 \\
+Close       & 1,000  & 1,000  & 1,000  & 1,000  & -0,236 & 0,008  & 0,067  & 0,068  & 0,012 \\
+Volume      & -0,236 & -0,236 & -0,237 & -0,236 & 1,000  & 0,014  & 0,156  & 0,156  & -0,019 \\
+Return      & -0,006 & 0,001  & 0,002  & 0,008  & 0,014  & 1,000  & -0,049 & -0,018 & 0,017 \\
+RangeLow    & 0,067  & 0,072  & 0,061  & 0,067  & 0,156  & -0,049 & 1,000  & 0,999  & -0,066 \\
+RangeOpen   & 0,068  & 0,074  & 0,062  & 0,068  & 0,156  & -0,018 & 0,999  & 1,000  & -0,065 \\
+Sentimiento & 0,011  & 0,011  & 0,012  & 0,012  & -0,019 & 0,017  & -0,066 & -0,065 & 1,000 \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Matriz de correlación de Pearson sobre las \code{18\,360} filas válidas de la capa gold (Ej6).}
+\end{table}
+
+\subsection*{Ej7: correlación diaria entre Sentimiento y Return}
+\begin{itemize}
+    \item \textbf{Función:} \code{ejecutar\_ej7} de \code{MLController} reutiliza \code{agregar\_variables\_mercado} y llama a \code{correlacion\_diaria} de \code{MarketFeaturesModel}, que descarta nulos y calcula \code{df.stat.corr} sobre \code{Sentimiento} y \code{Return}; \code{mostrar\_correlacion\_diaria} (\code{MLView}) muestra el resultado.
+    \item \textbf{Por qué:} comprobar si el índice de sentimiento asignado al sector guarda relación lineal directa con el retorno intradía de cada acción en ese mismo día.
+    \item \textbf{Resultado:} se usan \code{18\,360} filas de \code{19\,260} (se descartan \code{900} filas con \code{Sentimiento} nulo). La correlación de Pearson diaria es $r = 0{,}0175$.
+    \item \textbf{Interpretación:} la relación lineal a nivel empresa-día es prácticamente nula ($r = 0{,}0175$). Sin agrupar, el sentimiento del sector no explica el retorno diario de cada empresa concreta debido al ruido diario propio de cada título.
+\end{itemize}
+
+\subsection*{Ej8: agregación por sector y mes (mismo mes frente a mes siguiente)}
+\begin{itemize}
+    \item \textbf{Función:} \code{ejecutar\_ej8} de \code{MLController} llama a \code{resumen\_mensual\_sector} (\code{MarketFeaturesModel}), que agrupa por \code{Sector} y \code{Mes} (\code{yyyy-MM}) calculando \code{RetMedioMes} (\code{avg(Return)}) y \code{SentMedioMes} (\code{avg(Sentimiento)}), y a \code{correlacion\_mensual\_sector} para obtener la correlación en el mismo mes (\code{stat.corr}) y en el mes siguiente por sector (\code{Window.partitionBy("Sector").orderBy("Mes")} y \code{F.lead(..., 1)}).
+    \item \textbf{Por qué:} agregar por sector y mes permite comprobar si, al eliminar la variabilidad diaria de empresas individuales, aparece una relación entre sentimiento y retorno, y distinguir si es contemporánea o predictiva.
+    \item \textbf{Resultado:} la tabla sector-mes contiene $n = 264$ filas (11 sectores). La correlación contemporánea en el mismo mes (\code{SentMedioMes} frente a \code{RetMedioMes}) sube a $r = 0{,}3401$ (frente a $r = 0{,}0175$ diaria en Ej7). Al desplazar al mes siguiente (\code{SentMedioMes\_t} frente a \code{RetMedioMes\_t+1}, $n = 253$ al perder el último mes de cada sector), la correlación cae a $r = 0{,}0086$.
+    \item \textbf{Interpretación:} al agregar por sector y mes se promedia el ruido idiosincrático diario de cada empresa y la correlación aumenta notablemente en el mismo mes ($0{,}3401$ frente a $0{,}0175$). Sin embargo, el sentimiento coincide con el retorno del mismo mes pero no lo predice ($0{,}0086$ en el mes siguiente). Además, conviene mantener cautela: $n = 264$ observaciones es una muestra pequeña y la coincidencia contemporánea no implica causalidad, ya que el sentimiento del mes puede estar reflejando la evolución del propio mercado durante ese mes en lugar de anticiparla.
+\end{itemize}
+
+\subsection*{Ej9 (opcional): clustering de días tranquilos frente a volátiles (KMeans y GMM)}
+\begin{itemize}
+    \item \textbf{Función:} \code{ejecutar\_ej9} de \code{MLController} genera el dataset con \code{preparar\_features\_mercado} (\code{MarketFeaturesModel}, 19\,260 filas empresa-día válidas de la gold) y evalúa \code{KMeans} y \code{GaussianMixture} (\code{evaluar\_ks} de \code{ClusteringPipelineModel}) para $k \in \{2, 3, 4, 5\}$ con \code{SEED\_MODELO = 42}, registrando todas las ejecuciones en MLflow bajo \code{kmeans\_mercado} y \code{gmm\_mercado}. Finalmente extrae las medias por cluster (\code{resumen\_clusters}), los pesos de mezcla (\code{pesos\_gmm}), el cruce por sector (\code{cruce\_sector}) y la comparativa entre ambos algoritmos (\code{comparar\_particiones}).
+    \item \textbf{Por qué:}
+    \begin{itemize}
+        \item \textit{Objetivo A (días tranquilos frente a volátiles):} distinguir regímenes diarios del mercado resulta útil para gestión de riesgo, detección de sesiones de volatilidad o actividad anómala y ajuste del tamaño de posición o niveles de \textit{stop-loss}.
+        \item \textit{Selección de features y escalado:} a partir del Ej6 se excluyen \code{Open}, \code{High}, \code{Low} y \code{Close} (redundantes y dependientes del nivel de precio), se conserva una sola amplitud (\code{RangeOpen}) y se añaden \code{Return} y \code{LogVolumeRel} $= \ln(1 + \text{Volume} / \overline{\text{Volume}}_{\text{empresa}})$, que normaliza el volumen por la media histórica de cada empresa y suaviza picos extremos con \code{log1p}. Al no usar \code{Sentimiento}, entran las \code{19\,260} filas. El pipeline aplica \code{StandardScaler} antes de \code{KMeans} y \code{GaussianMixture}.
+        \item \textit{Métrica distinta a silhouette:} se selecciona el mejor $k$ según \code{davies\_bouldin} (menor es mejor), registrando también \code{silhouette} en MLflow para comparar criterios.
+    \end{itemize}
+    \item \textbf{Resultado:} la tabla~5 recoge \code{davies\_bouldin} y \code{silhouette} para $k \in \{2, 3, 4, 5\}$ en ambos algoritmos. Según \code{davies\_bouldin}, \code{KMeans} elige $k = 5$ (\code{1,0176}) y \code{GaussianMixture} elige $k = 4$ (\code{1,3416}). Los pesos a priori de \code{GMM} (\code{model.weights}) son: cluster~0 = \code{0,1365}, cluster~1 = \code{0,2967}, cluster~2 = \code{0,0572} y cluster~3 = \code{0,5095}. La tabla~6 resume los clusters del mejor $k$ de cada modelo. Al comparar ambas particiones, el Adjusted Rand Index es $\text{ARI} = 0{,}7590$ y coinciden en el \code{96,79\%} de las filas al clasificar un día como el grupo más volátil frente al resto.
+    \item \textbf{Interpretación:}
+    \begin{itemize}
+        \item \textit{Lectura de los grupos:} en ambos modelos el grupo mayoritario (en torno al 57\,\% de las sesiones: 10\,939 en \code{KMeans} y 10\,825 en \code{GMM}) corresponde a días tranquilos (retorno casi neutro, rango bajo y volumen bajo). Los días más volátiles son pocos (517 en \code{KMeans} y 940 en \code{GMM}) y los días de amplitud elevada se separan por dirección: bajistas (cluster~1 en \code{KMeans} con $n=1642$, \code{Return = -0,0282}; cluster~0 en \code{GMM} con $n=2083$, \code{Return = -0,0247}) frente a alcistas (cluster~4 en \code{KMeans}, \code{Return = 0,0386}; cluster~2 en \code{GMM}, \code{Return = 0,0178}). \code{KMeans} además separa un grupo neutro de rango bajo y volumen alto (cluster~3, $n=1864$, \code{LogVolumeRel = 1,1460}).
+        \item \textit{Separación real y métricas:} valores de \code{davies\_bouldin} en torno a \code{1,0--1,5} indican clusters poco separados: el comportamiento diario de la bolsa es un continuo y no forma grupos nítidos. Además, \code{silhouette} prefería $k=2$ en ambos algoritmos (\code{0,6460} en \code{KMeans} y \code{0,6684} en \code{GMM}), mientras que \code{davies\_bouldin} selecciona $k=5$ y $k=4$, lo que confirma que distintas métricas internas no tienen por qué coincidir.
+        \item \textit{KMeans frente a GMM:} pese a elegir distinto $k$, muestran un acuerdo alto ($\text{ARI} = 0{,}7590$ y \code{96,79\%} de coincidencia en días volátiles). Estructuralmente, \code{KMeans} asigna por distancia euclídea al centroide más cercano (tamaños de \code{517} a \code{10\,939}), mientras que \code{GaussianMixture} estima probabilidades con covarianza propia por componente y pesos de mezcla (tamaños de \code{940} a \code{10\,825}).
+        \item \textit{Cruce por sector:} en la tabla cruzada por sector (\code{cruce\_sector}), el cluster tranquilo es el mayoritario en los 11 sectores en ambos modelos: por ejemplo en \code{KMeans} (cluster~0) destacan \code{Industrials} (\code{2239} frente a \code{280}, \code{773}, \code{372} y \code{81}), \code{Utilities} (\code{2235} frente a \code{291}, \code{689}, \code{438} y \code{92}) y \code{Financial Services} (\code{2065} frente a \code{286}, \code{997}, \code{309} y \code{88}), y también en sectores más pequeños como \code{Technology} (\code{478}) o \code{Basic Materials} (\code{545}). En \code{GMM} (cluster~3) ocurre lo mismo (\code{2184} en \code{Industrials}, \code{2136} en \code{Utilities}, \code{2085} en \code{Financial Services}, \code{488} en \code{Technology} y \code{552} en \code{Basic Materials}), siendo minoritario el cluster más volátil en todos los sectores (\code{204} en \code{Utilities}, \code{194} en \code{Industrials}, \code{145} en \code{Financial Services}, \code{90} en \code{Technology} y \code{64} en \code{Basic Materials}).
+    \end{itemize}
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{ccccc}
+\toprule
+ & \multicolumn{2}{c}{\code{KMeans} (\code{kmeans\_mercado})} & \multicolumn{2}{c}{\code{GaussianMixture} (\code{gmm\_mercado})} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+$k$ & \code{davies\_bouldin} & \code{silhouette} & \code{davies\_bouldin} & \code{silhouette} \\
+\midrule
+2 & 1,3630 & \textbf{0,6460} & 1,4777 & \textbf{0,6684} \\
+3 & 1,1016 & 0,5951 & 1,4763 & 0,2946 \\
+4 & 1,1552 & 0,4688 & \textbf{1,3416} & 0,4194 \\
+5 & \textbf{1,0176} & 0,4681 & 1,4578 & 0,2759 \\
+\bottomrule
+\end{tabular}
+\caption{Evaluación de \code{KMeans} (\code{kmeans\_mercado}) y \code{GaussianMixture} (\code{gmm\_mercado}) para $k=2\text{--}5$ (Ej9).}
+\end{table}
+
+\begin{table}[h]
+\centering
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrl}
+\toprule
+Modelo & Cluster & $n$ & Return & RangeOpen & LogVolumeRel & Etiqueta / perfil \\
+\midrule
+KMeans ($k=5$) & 0 & 10\,939 & -0,0026 & 0,0158 & 0,5129 & Neutro, rango bajo, vol. bajo [más tranquilo] \\
+KMeans ($k=5$) & 1 & 1\,642  & -0,0282 & 0,0427 & 0,8280 & Bajista, rango alto, vol. medio \\
+KMeans ($k=5$) & 2 & 4\,298  & 0,0145  & 0,0251 & 0,6469 & Alcista, rango medio, vol. bajo \\
+KMeans ($k=5$) & 3 & 1\,864  & -0,0008 & 0,0204 & 1,1460 & Neutro, rango bajo, vol. alto \\
+KMeans ($k=5$) & 4 & 517     & 0,0386  & 0,0616 & 1,0493 & Alcista, rango alto, vol. alto [más volátil] \\
+\midrule
+GMM ($k=4$)    & 0 & 2\,083  & -0,0247 & 0,0384 & 0,8304 & Bajista, rango alto, vol. alto (peso 0,1365) \\
+GMM ($k=4$)    & 1 & 5\,412  & 0,0126  & 0,0229 & 0,7243 & Alcista, rango bajo, vol. bajo (peso 0,2967) \\
+GMM ($k=4$)    & 2 & 940     & 0,0178  & 0,0462 & 1,2940 & Alcista, rango alto, vol. alto [más volátil] (peso 0,0572) \\
+GMM ($k=4$)    & 3 & 10\,825 & -0,0025 & 0,0160 & 0,5139 & Neutro, rango bajo, vol. bajo [más tranquilo] (peso 0,5095) \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Clusters del mejor $k$ según \code{davies\_bouldin} en \code{KMeans} ($k=5$) y \code{GaussianMixture} ($k=4$) (Ej9).}
+\end{table}
+
+\end{document}

@@ -15,14 +15,16 @@ def get_spark_session(app_name: str = "IBEX35") -> SparkSession:
 
     # Detección de Java en el entorno Conda si no está en variables de entorno
     if "JAVA_HOME" not in os.environ:
-        conda_java = os.path.join(sys.prefix, "Library")
-        if os.path.exists(os.path.join(conda_java, "bin", "java.exe")):
-            os.environ["JAVA_HOME"] = conda_java
+        for candidato in (os.path.join(sys.prefix, "Library"), os.path.join(sys.prefix, "lib", "jvm")):
+            if os.path.exists(os.path.join(candidato, "bin", "java.exe")) or os.path.exists(os.path.join(candidato, "bin", "java")):
+                os.environ["JAVA_HOME"] = candidato
+                break
 
     builder = (
         SparkSession.builder
         .appName(app_name)
         .master("local[*]")
+        .config("spark.ui.showConsoleProgress", "false")
         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
         .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
     )
