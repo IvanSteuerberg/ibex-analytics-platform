@@ -137,3 +137,8 @@ powerbi/*.pbix
 # --- Práctica 3 (MLOps) ---
 mlruns/
 data/lake/features/
+
+# --- Preparación del examen: salidas y datos generados (se recrean con sus scripts) ---
+examen/**/salida/
+examen/**/datos/*
+!examen/**/datos/*.py

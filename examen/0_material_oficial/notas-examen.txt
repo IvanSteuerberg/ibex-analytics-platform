@@ -1,0 +1,15 @@
+notas del examen:
+los datos no van a venir en formato CSV (habrá que descargarlos y a partir de ahí si queremos verlos hacer un show con df, pasarlo a csv, etc) y con estructura diferente al de las prácticas.
+DBScan no en prácticas de Spark. KMeans o Mixtura Gaussiana sí.
+
+Ejs de ejemplo:
+-Calcula columna nueva denominada inversion_innovacion_calculando que multiplique el valor de la columna inversion_innovacion por 2 cuando es inferior a 100 y lo divida por 2 cuando es superior.
+(0.75 de 4.5 total pts este en concreto)
+
+-Crea una tubería completa en SparkML que integre todos los pasos para ejecutar el modelo de clustering optimizado en el ejercicio anterior.
+
+-Define un StructType de forma que contengan sus datos de forma correcta
+
+-Columna nueva que calcule variación del precio respecto al día anterior
+-Calcula nuevo DF que muestre para cada sector la media de las ventas y el num de empresas registradas, quartiles…
+

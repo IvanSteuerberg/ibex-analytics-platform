@@ -1,0 +1,14 @@
+Yahoo + CSV en gold por ticker
+Tabla de hechos y tabla de dimensiones
+
+data -> export -> gold
+- dim_empresa
+- hechos
+- SUCCESS y part .crc y .parquet
+
+En PowerBI: obtener datos -> carpeta
+Transformar datos -> Extensión (solo .parquet)
+Content -> Combinar archivo
+Quitar columna de fuente
+Son 35 empresas (dim_empresa)
+Hechos -> 43k filas
